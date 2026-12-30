@@ -40,6 +40,12 @@ class FrameApiTest {
             FrameApi.uploadResult("""{"saved":["a.jpg"],"rejected":["b.txt: not a JPEG, PNG, GIF or WebP file"]}"""),
         )
         assertEquals(FrameApi.UploadResult(emptyList(), emptyList()), FrameApi.uploadResult("""{"saved":[]}"""))
+        // The shape of internal/api.UploadResult with its photos.
+        assertEquals(
+            FrameApi.UploadResult(listOf("b.png", "a.png"), emptyList(), listOf("uploads-1f", "uploads-2e")),
+            FrameApi.uploadResult("""{"saved":["b.png","a.png"],"photos":[{"id":"uploads-1f","sourceId":"uploads","takenAt":"2026-12-30T10:00:00Z","name":"b.png"},{"id":"uploads-2e","sourceId":"uploads","takenAt":"2026-12-30T10:00:00Z"}]}"""),
+        )
+        assertEquals(emptyList<String>(), FrameApi.uploadResult("""{"saved":["a.jpg"],"photos":"no"}""")!!.photoIds)
         assertEquals("no such source", FrameApi.error("""{"error":"no such source"}"""))
         assertNull(FrameApi.error("""{"saved":[]}"""))
         assertNull(FrameApi.error("gateway timeout"))
@@ -50,6 +56,23 @@ class FrameApiTest {
         assertEquals("/api/control/next", FrameApi.control("next"))
         assertEquals("/api/sources/uploads/photos", FrameApi.upload("uploads"))
         assertEquals("/api/sources/a%2Fb%20c/photos", FrameApi.upload("a/b c"))
+        assertEquals("/api/photos/uploads-1f/show", FrameApi.show("uploads-1f"))
+        assertEquals("/api/photos/uploads-1f/queue", FrameApi.queue("uploads-1f"))
+    }
+
+    @Test
+    fun showNowShowsTheFirstAndQueuesTheRestInOrder() {
+        assertEquals(emptyList<ShowNow.Request>(), ShowNow.requests(emptyList()))
+        assertEquals(listOf(ShowNow.Request("/api/photos/a/show")), ShowNow.requests(listOf("a")))
+        // c is queued, then b in front of it, then a goes on the frame: a, b, c.
+        assertEquals(
+            listOf(
+                ShowNow.Request("/api/photos/c/queue", """{"position":"front"}"""),
+                ShowNow.Request("/api/photos/b/queue", """{"position":"front"}"""),
+                ShowNow.Request("/api/photos/a/show"),
+            ),
+            ShowNow.requests(listOf("a", "b", "c", "a")),
+        )
     }
 
     @Test

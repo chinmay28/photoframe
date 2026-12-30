@@ -11,7 +11,8 @@ thin client of a panel driver doesn't need.
  │ MainActivity  WebView ── the frame's web app, from Origin only    │
  │                  ▲ photoframe-bridge.js → window.photoframeApp    │
  │ FrameResolver ── photoframe.local → system resolver ‖ NSD         │
- │ ShareActivity ── share sheet → (HEIC → JPEG) → multipart upload   │
+ │ ShareActivity ── share sheet → (link → file) → (HEIC → JPEG) →    │
+ │                  multipart upload → Show now                      │
  │ ControlActivity ─ launcher shortcut → POST /api/control/{cmd}     │
  │ SetupActivity / SettingsActivity ── address, Find, version, badge │
  └──────────────────────────────┬────────────────────────────────────┘
@@ -51,7 +52,7 @@ the web view uses the phone's resolver. NSD (Android's mDNS) always can, so:
 `SEND_MULTIPLE` of `image/*` and posts the photos to the frame's existing
 `POST /api/sources/{id}/photos`, to the same upload source the page's Upload
 button picks (`core/FrameApi.uploadSource`), in one streamed multipart
-request, so the frame rescans once. No server change was needed. What a
+request, so the frame rescans once. What a
 browser can't do is done first: HEIC (and any other image the frame can't
 decode) becomes a JPEG through `ImageDecoder`, capped at 4096 px
 (`core/UploadPlan`), and every name ends in the extension the frame accepts
@@ -61,6 +62,31 @@ it by. `core/Multipart` writes the body; its test must reproduce
 two sides can't drift. Only `content:` addresses are read
 (`core/ShareInput`): a `file:` one would let the sharing app pick a path in
 this app's private storage.
+
+**Show now.** The upload's answer names each saved photo as the slideshow has
+it (`photos`, with their IDs), which is the one thing the server grew for
+this. The closing dialog offers **Show now**: `core/ShowNow` turns the IDs
+into the requests — the others queued to the front, last to first
+(`POST /api/photos/{id}/queue`), then the first one shown
+(`POST /api/photos/{id}/show`) — so they appear in the order shared. Only the
+last request decides the toast. A frame that sends no `photos` gets no
+button.
+
+**Shared links.** `ShareActivity` also takes `ACTION_SEND` of `text/plain`
+and, when no file came with it, fetches the http(s) links in the text
+(`core/SharedText`, `core/LinkFetch`). The phone downloads, not the frame:
+the phone can reach what the person can, and the frame never fetches an
+address it was handed. Redirects are followed by hand, at most five and only
+to http(s). The type comes from the file's first bytes (`core/ImageSniff`),
+then the server's `Content-Type`, then the name, so a web page is dropped
+after 16 bytes and a wrongly labelled image still gets the right extension.
+The size limit is the frame's own `maxUploadFile`, which a test reads from
+`internal/api/upload.go`. `LinkFetch` is plain `HttpURLConnection`, so its
+tests run on the JVM against a local server. Not done: reading a page for
+its picture (`og:image`, Immich's shared-link API). Because the activity is
+exported, another app can start it with a link and make the phone request
+that address; it gets nothing back — the picture goes to the frame — and the
+dialog names the host.
 
 **Launcher shortcuts.** Next photo, Previous and Pause / resume are the
 frame's A, B and C buttons (`POST /api/control/{next,prev,pause,resume}`);
@@ -139,8 +165,9 @@ setup screen shows it under **Continue**, the settings under *Version*.
 apps/android/
 ├── core/   plain Kotlin, JVM-tested, no Android:
 │           Origin, NavigationPolicy, AcceptTypes, AppConfig (+ ShareInput),
-│           Discovery, Bridge, FrameApi (+ Control), Uploads (UploadPlan,
-│           Multipart), FileNames, DevFlash
+│           Discovery, Bridge, FrameApi (+ Control, ShowNow), Uploads
+│           (UploadPlan, Multipart), Links (SharedText, ImageSniff,
+│           LinkFetch), FileNames, DevFlash
 └── app/    the Android shell around it:
             MainActivity, PageBridge + assets/photoframe-bridge.js,
             FrameResolver, FrameDiscovery, FrameHttp, ShareActivity,
@@ -157,7 +184,8 @@ make android                                      # from the root: stamped APK
 
 Some `:core` tests read files outside it on purpose: `deploy/install.sh`
 (the announced service type), `shortcuts.xml` (the shortcut actions),
-`assets/photoframe-bridge.js` (the messages) and the upload fixture.
+`assets/photoframe-bridge.js` (the messages), the upload fixture and `internal/api/upload.go` (the size
+limit).
 
 Releases are signed with one fixed key, read from the `ANDROID_KEYSTORE_BASE64`
 and `ANDROID_KEYSTORE_PASSWORD` repository secrets (a PKCS12 keystore, alias

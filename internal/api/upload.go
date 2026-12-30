@@ -13,6 +13,7 @@ import (
 
 	"github.com/chinmay28/photoframe/internal/adjust"
 	"github.com/chinmay28/photoframe/internal/config"
+	"github.com/chinmay28/photoframe/internal/library"
 	"github.com/chinmay28/photoframe/internal/source"
 )
 
@@ -23,8 +24,14 @@ const (
 
 // UploadResult is the response to an upload.
 type UploadResult struct {
-	Saved    []string `json:"saved"`
-	Rejected []string `json:"rejected,omitempty"`
+	// Saved are the names the files were stored under.
+	Saved []string `json:"saved"`
+	// Photos are the saved files as the slideshow now has them, in the order
+	// of Saved, so a client can show one (POST /api/photos/{id}/show) or
+	// queue it. A saved file is missing here when it did not join the
+	// slideshow: the source is switched off, or the rescan failed.
+	Photos   []library.Photo `json:"photos,omitempty"`
+	Rejected []string        `json:"rejected,omitempty"`
 }
 
 // upload stores multipart "photos" files in an upload source's folder.
@@ -78,12 +85,31 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		if err := s.Library.SyncSource(r.Context(), id); err != nil {
 			s.logf("upload: rescan %s: %v", id, err)
 		}
+		res.Photos = savedPhotos(s.Library.Photos(), id, dir, res.Saved)
 	}
 	code := http.StatusCreated
 	if len(res.Saved) == 0 {
 		code = http.StatusUnprocessableEntity
 	}
 	writeJSON(w, code, res)
+}
+
+// savedPhotos picks, from the library's photos, those of source id that are
+// the files named names in dir, in the order of names.
+func savedPhotos(photos []library.Photo, id, dir string, names []string) []library.Photo {
+	byPath := map[string]library.Photo{}
+	for _, ph := range photos {
+		if ph.SourceID == id {
+			byPath[filepath.Clean(ph.Path)] = ph
+		}
+	}
+	var out []library.Photo
+	for _, name := range names {
+		if ph, ok := byPath[filepath.Join(dir, name)]; ok {
+			out = append(out, ph)
+		}
+	}
+	return out
 }
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._ -]+`)

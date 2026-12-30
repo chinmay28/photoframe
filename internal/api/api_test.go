@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +31,9 @@ type fakeLib struct {
 	mu     sync.Mutex
 	photos []library.Photo
 	synced []string
+	// scan, when set, stands in for a source's rescan: SyncSource replaces
+	// the photos with what it returns.
+	scan func(id string) []library.Photo
 }
 
 func (l *fakeLib) Photos() []library.Photo {
@@ -51,6 +55,9 @@ func (l *fakeLib) Status() map[string]library.Status {
 func (l *fakeLib) SyncSource(_ context.Context, id string) error {
 	l.mu.Lock()
 	l.synced = append(l.synced, id)
+	if l.scan != nil {
+		l.photos = l.scan(id)
+	}
 	l.mu.Unlock()
 	return nil
 }
@@ -323,6 +330,74 @@ func TestUpload(t *testing.T) {
 	defer resp2.Body.Close()
 	if res := decode[UploadResult](t, resp2); len(res.Saved) != 1 || res.Saved[0] != "Beach Day-2.png" {
 		t.Fatalf("second upload = %+v", res)
+	}
+}
+
+// An upload answers with the saved photos' slideshow entries, in the order
+// saved, so the sender can show one straight away.
+func TestUploadReturnsPhotos(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.data, "uploads", "uploads")
+	// What the folder source does: one photo per file, IDs by name.
+	e.lib.scan = func(id string) []library.Photo {
+		out := []library.Photo{{ID: "other-1", SourceID: "other", Path: filepath.Join(dir, "b.png")}}
+		entries, _ := os.ReadDir(dir)
+		for _, f := range entries {
+			out = append(out, library.Photo{ID: library.PhotoID(id, f.Name()), SourceID: id, Path: filepath.Join(dir, f.Name()), Name: f.Name()})
+		}
+		return out
+	}
+	var img bytes.Buffer
+	png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 2, 2)))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(dir, "old.png"), img.Bytes(), 0o644)
+
+	upload := func(names ...string) UploadResult {
+		t.Helper()
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		for _, name := range names {
+			fw, _ := mw.CreateFormFile("photos", name)
+			fw.Write(img.Bytes())
+		}
+		mw.Close()
+		resp, err := http.Post(e.srv.URL+"/api/sources/uploads/photos", mw.FormDataContentType(), &buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		return decode[UploadResult](t, resp)
+	}
+
+	res := upload("b.png", "a.png")
+	var ids []string
+	for _, ph := range res.Photos {
+		ids = append(ids, ph.ID)
+	}
+	want := []string{library.PhotoID("uploads", "b.png"), library.PhotoID("uploads", "a.png")}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("photos = %v, want %v (saved %v)", ids, want, res.Saved)
+	}
+	// The ID is one the player takes.
+	if resp := e.do(t, "POST", "/api/photos/"+ids[0]+"/show", nil); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("show: status %d", resp.StatusCode)
+	}
+
+	// A source that is switched off stores the file and shows nothing.
+	if _, err := e.store.Update(func(s *config.Settings) error {
+		for i := range s.Sources {
+			if s.Sources[i].ID == "uploads" {
+				s.Sources[i].Enabled = false
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if res := upload("c.png"); len(res.Saved) != 1 || len(res.Photos) != 0 {
+		t.Fatalf("switched-off source: %+v", res)
 	}
 }
 

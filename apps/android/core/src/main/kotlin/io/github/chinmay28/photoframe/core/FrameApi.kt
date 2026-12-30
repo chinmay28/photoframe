@@ -15,6 +15,15 @@ object FrameApi {
     fun control(command: String) = "/api/control/$command"
     fun upload(sourceId: String) = "/api/sources/${percentEncode(sourceId)}/photos"
 
+    /** Puts a photo on the frame now; the frame answers 202. */
+    fun show(photoId: String) = "/api/photos/${percentEncode(photoId)}/show"
+
+    /** Reorders the queue; sent with [QUEUE_FRONT]. */
+    fun queue(photoId: String) = "/api/photos/${percentEncode(photoId)}/queue"
+
+    /** The body of [queue] that plays a photo next (internal/api.MoveRequest). */
+    const val QUEUE_FRONT = """{"position":"front"}"""
+
     /** What `GET /api/status` says about the slideshow. */
     data class Status(val name: String, val paused: Boolean, val total: Int)
 
@@ -40,12 +49,18 @@ object FrameApi {
         pick?.let { UploadSource(it.getString("id"), it.optString("name").ifBlank { it.getString("id") }) }
     }.getOrNull()
 
-    /** The answer to an upload (internal/api.UploadResult). */
-    data class UploadResult(val saved: List<String>, val rejected: List<String>)
+    /**
+     * The answer to an upload (internal/api.UploadResult). [photoIds] are
+     * the saved photos that joined the slideshow, in the order saved: empty
+     * from a frame too old to say, or whose upload source is switched off.
+     */
+    data class UploadResult(val saved: List<String>, val rejected: List<String>, val photoIds: List<String> = emptyList())
 
     fun uploadResult(body: String): UploadResult? = runCatching {
         val o = JSONObject(body)
-        UploadResult(strings(o.optJSONArray("saved")), strings(o.optJSONArray("rejected")))
+        val photos = o.optJSONArray("photos")
+        val ids = if (photos == null) emptyList() else List(photos.length()) { photos.optJSONObject(it)?.optString("id").orEmpty() }.filter { it.isNotEmpty() }
+        UploadResult(strings(o.optJSONArray("saved")), strings(o.optJSONArray("rejected")), ids)
     }.getOrNull()
 
     /** The frame's `{"error": "…"}`, or null when the body isn't one. */
@@ -58,6 +73,26 @@ object FrameApi {
             val c = b.toInt() and 0xff
             if (c.toChar().isLetterOrDigit() && c < 0x80 || c.toChar() in "-._~") append(c.toChar()) else append("%%%02X".format(c))
         }
+    }
+}
+
+/**
+ * What "Show now" sends after a share: the first photo goes on the frame,
+ * and the others follow it in the order they were shared.
+ *
+ * The others are queued first, last to first, because each one queued goes
+ * in front of those before it; showing a photo leaves that queue alone
+ * (internal/playlist Jump), so the request that redraws the panel can go
+ * last, once the rest is in place.
+ */
+object ShowNow {
+    /** One POST: [path], with [json] as its body when it has one. */
+    data class Request(val path: String, val json: String? = null)
+
+    fun requests(photoIds: List<String>): List<Request> {
+        val ids = photoIds.distinct()
+        if (ids.isEmpty()) return emptyList()
+        return ids.drop(1).reversed().map { Request(FrameApi.queue(it), FrameApi.QUEUE_FRONT) } + Request(FrameApi.show(ids.first()))
     }
 }
 
