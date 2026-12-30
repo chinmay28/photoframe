@@ -11,6 +11,41 @@ the section as the release notes. To cut a release, add the section in the
 commit that will be that version. With squash merges, that is the merge
 commit: one more than `main`'s current count.
 
+## v2026.12.20
+
+**Downloads:** `photoframe-v2026.12.20-linux-arm64.tar.gz` and
+`-linux-armv7.tar.gz` (the frame), and **`photoframe.apk`**, the Android app,
+always at
+<https://github.com/chinmay28/photoframe/releases/latest/download/photoframe.apk>.
+All are in `SHA256SUMS`.
+
+Update both the frame and the app: **Show now** needs the two together.
+
+### Share to the frame, and see it there at once
+
+- **Show now.** After **Share → Photoframe** the app offers to put what you
+  sent on the frame straight away, instead of leaving it to its turn in the
+  slideshow. The first photo goes on the panel and the others you shared
+  come up after it, in order.
+- **Pictures shared as links.** Photoframe is now in the share sheet for
+  links too, such as a browser's **Share image**. The phone downloads the
+  picture (up to 40 MB) and sends it like any other photo. A link to a web
+  page rather than a picture is left out, and the app says so.
+- For other clients: `POST /api/sources/{id}/photos` now also answers with
+  `photos`, the saved photos as the slideshow has them, with the IDs
+  `POST /api/photos/{id}/show` and `/queue` take.
+
+### Also since v2026.11.13
+
+- The app is signed with one fixed key from this release on, so each release
+  installs over the last. This one may not install over an older copy:
+  uninstall that first, then install. The only setting to enter again is the
+  frame's address.
+- `/var/pictures` is the default photos folder, open to every user on the
+  Pi. Photos in upload and folder sources are kept read-only.
+- `quickstart.sh` hands over photos copied in before the install, and a sync
+  says which photos it could not read.
+
 ## v2026.11.13
 
 **Downloads:** `photoframe-v2026.11.13-linux-arm64.tar.gz` and
