@@ -244,7 +244,7 @@ All responses are JSON unless noted.
 | `GET/PUT /api/settings` | all settings except sources |
 | `GET/POST /api/sources`, `PUT/DELETE /api/sources/{id}` | sources (API keys are never returned) |
 | `POST /api/sources/{id}/sync` | sync now |
-| `POST /api/sources/{id}/photos` | multipart upload (field `photos`) into an upload source |
+| `POST /api/sources/{id}/photos` | multipart upload (field `photos`) into an upload source; answers with the names `saved` and, as `photos`, the saved photos now in the slideshow, with the `id` the routes below take |
 | `GET /api/photos?source=id`, `GET /api/photos/{id}/thumb`, `DELETE /api/photos/{id}` | photos |
 | `GET /api/photos/{id}/image` | a larger rendition (1280 px) for the editor |
 | `GET /api/queue` | every photo: the one on screen, what's coming up in order, and the rest |

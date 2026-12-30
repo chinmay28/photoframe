@@ -57,7 +57,9 @@
 
         <!-- "Photoframe" in the share sheet of the Gallery, Photos, Files…
              Exported because the share sheet launches it; it reads only
-             content: addresses it was handed (core/ShareInput). -->
+             content: addresses it was handed (core/ShareInput). Shared text
+             is taken for the links to pictures in it, which a browser's
+             "share image" sends instead of the picture (core/LinkFetch). -->
         <activity
             android:name=".ShareActivity"
             android:excludeFromRecents="true"
@@ -69,6 +71,11 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />

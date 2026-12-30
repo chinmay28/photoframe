@@ -55,13 +55,22 @@
         <item quantity="other">Sent %1$d photos to %2$s.</item>
     </plurals>
     <string name="share_left_out">Left out:\n%1$s</string>
-    <string name="share_none">Nothing to send: share photos (JPEG, PNG, GIF, WebP or HEIC).</string>
+    <string name="share_none">Nothing to send: share photos (JPEG, PNG, GIF, WebP or HEIC), or a link to one.</string>
+    <string name="share_fetching">Getting the photo from %1$s…</string>
+    <string name="share_link_not_image">the link opens a web page or another kind of file, not a photo. Share the photo itself instead.</string>
+    <string name="share_link_too_large">larger than %1$d MB</string>
+    <string name="share_link_refused">the site answered %1$s</string>
+    <string name="share_link_bad">not a link the app can open</string>
+    <string name="share_link_no_site">the site could not be found</string>
+    <string name="share_link_timeout">the site did not answer in time</string>
     <string name="share_no_source">The frame has no Upload source. Add one under Sources in the app, then share again.</string>
     <string name="share_failed">Could not send: %1$s</string>
     <string name="share_not_image">not an image the frame can show</string>
     <string name="share_unreadable">could not be read</string>
     <string name="share_open_app">Open Photoframe</string>
     <string name="share_done">Done</string>
+    <string name="share_show_now">Show now</string>
+    <string name="share_showing">On its way to the frame. The panel takes a moment to redraw.</string>
 
     <!-- Settings -->
     <string name="pref_cat_frame">Frame</string>

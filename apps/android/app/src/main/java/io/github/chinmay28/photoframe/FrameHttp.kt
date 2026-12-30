@@ -29,11 +29,14 @@ object FrameHttp {
 
     fun get(origin: Origin, path: String): Response = finish(open(origin, path, "GET"))
 
-    fun post(origin: Origin, path: String): Response {
+    /** A POST with no body, or with [json] as its body. */
+    fun post(origin: Origin, path: String, json: String? = null): Response {
         val c = open(origin, path, "POST")
+        val body = json?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
         c.doOutput = true
-        c.setFixedLengthStreamingMode(0)
-        c.outputStream.close()
+        if (json != null) c.setRequestProperty("Content-Type", "application/json")
+        c.setFixedLengthStreamingMode(body.size)
+        c.outputStream.use { it.write(body) }
         return finish(c)
     }
 

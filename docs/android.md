@@ -3,7 +3,7 @@
 The Photoframe app puts your frame's app on an Android phone, with a few
 things a browser can't do: it finds the frame on the Wi-Fi by itself, it
 appears in the share sheet of your gallery so you can send photos straight to
-the frame, and a long press on its icon gives you the frame's next, previous
+the frame and show them there at once, and a long press on its icon gives you the frame's next, previous
 and pause buttons.
 
 It is a **thin client**. The frame does all the work: the Pi runs the
@@ -71,6 +71,25 @@ or more photos, tap **Share**, then **Photoframe**. The app sends them to the
 frame's upload source (*Uploaded from phones*, unless you renamed it — the
 same place the Upload button on the Sources screen puts them) and tells you
 how many arrived. They join the slideshow straight away.
+
+To see them on the frame without waiting for their turn, tap **Show now**
+when the app says they arrived. The first photo goes on the panel, which
+takes a moment to redraw, and the others you shared come up after it, in
+order. **Done** leaves them to come up in the slideshow. (No **Show now**
+button means the frame's software is older than the app, or its upload source
+is switched off.)
+
+### Send a picture from a link
+
+Some apps share a picture's address rather than the picture: a browser's
+**Share image**, a link someone sent you. Share that to **Photoframe** the
+same way. The phone downloads the picture (up to 40 MB) and sends it to the
+frame like any other photo, so it works for anything the phone itself can
+open, such as a server on your home network.
+
+The link has to lead to the picture itself. A link to a web page — an album,
+a post, an Immich share link — is left out, and the app says so: open it and
+share the photo from there instead.
 
 HEIC photos, what many phone cameras save, are converted on the phone first:
 each becomes a JPEG (at most 4096 pixels on its long side, plenty for the
